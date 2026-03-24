@@ -21,4 +21,20 @@ class DateConvertersTest {
         val epoch = converters.fromLocalDateTime(dt)
         assertEquals(dt, converters.toLocalDateTime(epoch))
     }
+
+    @Test
+    fun `scheduleType round-trips through string`() {
+        val type = ScheduleType.ANNIVERSARY
+        val str = converters.fromScheduleType(type)
+        assertEquals("ANNIVERSARY", str)
+        assertEquals(type, converters.toScheduleType(str))
+    }
+
+    @Test
+    fun `repeatMode round-trips through string`() {
+        val mode = RepeatMode.EVERY_100_DAYS
+        val str = converters.fromRepeatMode(mode)
+        assertEquals("EVERY_100_DAYS", str)
+        assertEquals(mode, converters.toRepeatMode(str))
+    }
 }
