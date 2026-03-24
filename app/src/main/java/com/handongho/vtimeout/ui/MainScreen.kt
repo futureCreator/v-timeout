@@ -32,8 +32,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
     // Refresh today + cleanup on every resume
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.refreshToday()
-        viewModel.cleanupExpired()
+        viewModel.onResume()
     }
 
     Scaffold(
