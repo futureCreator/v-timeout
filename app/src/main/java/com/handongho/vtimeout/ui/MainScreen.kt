@@ -17,7 +17,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.handongho.vtimeout.data.RepeatMode
 import com.handongho.vtimeout.data.Schedule
+import com.handongho.vtimeout.data.ScheduleType
 import com.handongho.vtimeout.viewmodel.MainViewModel
 import com.handongho.vtimeout.viewmodel.ScheduleUiItem
 import kotlinx.coroutines.launch
@@ -26,20 +28,37 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
     val items by viewModel.items.collectAsState()
+    val selectedTab by viewModel.selectedTab.collectAsState()
     var showAddSheet by remember { mutableStateOf(false) }
     var editingSchedule by remember { mutableStateOf<Schedule?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Refresh today + cleanup on every resume
+    // auto-advance → cleanup → refresh를 단일 코루틴에서 순차 실행
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.onResume()
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("v-timeout") }
-            )
+            Column {
+                TopAppBar(
+                    title = { Text("v-timeout") }
+                )
+                TabRow(
+                    selectedTabIndex = if (selectedTab == ScheduleType.GENERAL) 0 else 1
+                ) {
+                    Tab(
+                        selected = selectedTab == ScheduleType.GENERAL,
+                        onClick = { viewModel.selectTab(ScheduleType.GENERAL) },
+                        text = { Text("일반") }
+                    )
+                    Tab(
+                        selected = selectedTab == ScheduleType.ANNIVERSARY,
+                        onClick = { viewModel.selectTab(ScheduleType.ANNIVERSARY) },
+                        text = { Text("기념일") }
+                    )
+                }
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -64,7 +83,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "일정을 추가해보세요!",
+                        text = if (selectedTab == ScheduleType.GENERAL)
+                            "일정을 추가해보세요!"
+                        else
+                            "기념일을 추가해보세요!",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -99,22 +121,43 @@ fun MainScreen(viewModel: MainViewModel) {
         }
     }
 
+    // Add sheet — pass current tab type
     if (showAddSheet) {
         AddScheduleSheet(
-            onSave = { name, targetDate ->
-                viewModel.addSchedule(name, targetDate)
+            isAnniversary = selectedTab == ScheduleType.ANNIVERSARY,
+            onSave = { name, targetDate, repeatMode, isLunar, originDate, lunarMonth, lunarDay ->
+                viewModel.addSchedule(
+                    name = name,
+                    targetDate = targetDate,
+                    type = selectedTab,
+                    repeatMode = repeatMode,
+                    isLunar = isLunar,
+                    originDate = originDate,
+                    lunarMonth = lunarMonth,
+                    lunarDay = lunarDay
+                )
                 showAddSheet = false
             },
             onDismiss = { showAddSheet = false }
         )
     }
 
+    // Edit sheet
     editingSchedule?.let { schedule ->
         AddScheduleSheet(
             editSchedule = schedule,
-            onSave = { name, targetDate ->
+            isAnniversary = schedule.type == ScheduleType.ANNIVERSARY,
+            onSave = { name, targetDate, repeatMode, isLunar, originDate, lunarMonth, lunarDay ->
                 viewModel.updateSchedule(
-                    schedule.copy(name = name, targetDate = targetDate)
+                    schedule.copy(
+                        name = name,
+                        targetDate = targetDate,
+                        repeatMode = repeatMode,
+                        isLunar = isLunar,
+                        originDate = originDate,
+                        lunarMonth = lunarMonth,
+                        lunarDay = lunarDay
+                    )
                 )
                 editingSchedule = null
             },
