@@ -114,10 +114,9 @@ private fun buildSubtitle(item: ScheduleUiItem): String? {
     // Milestone text
     item.milestone?.let { parts.add(it) }
 
-    // Lunar date info: "음력 1.1 → 양력 2026.2.17"
+    // 음력 날짜 표시
     if (item.schedule.isLunar && item.schedule.lunarMonth != null && item.schedule.lunarDay != null) {
-        val target = item.schedule.targetDate
-        parts.add("음력 ${item.schedule.lunarMonth}.${item.schedule.lunarDay} → 양력 ${target.year}.${target.monthValue}.${target.dayOfMonth}")
+        parts.add("음력 ${item.schedule.lunarMonth}.${item.schedule.lunarDay}")
     }
 
     return parts.joinToString(" · ").ifEmpty { null }

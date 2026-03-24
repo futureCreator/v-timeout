@@ -1,12 +1,10 @@
 package com.handongho.vtimeout.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.handongho.vtimeout.data.RepeatMode
 import com.handongho.vtimeout.data.Schedule
@@ -33,35 +31,34 @@ fun AddScheduleSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember { mutableStateOf(editSchedule?.name ?: "") }
-    var targetDate by remember { mutableStateOf(editSchedule?.targetDate) }
-    var showTargetPicker by remember { mutableStateOf(false) }
+
+    // selectedDate = 유저가 DatePicker에서 선택한 날짜 (음력이면 음력 날짜 자체)
+    // 편집 시: originDate를 그대로 보여줌 (originDate는 항상 원본 입력 날짜)
+    var selectedDate by remember { mutableStateOf(editSchedule?.originDate ?: editSchedule?.targetDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     // Anniversary fields
     var repeatMode by remember {
         mutableStateOf(editSchedule?.repeatMode ?: if (isAnniversary) RepeatMode.EVERY_100_DAYS else RepeatMode.NONE)
     }
     var isLunar by remember { mutableStateOf(editSchedule?.isLunar ?: false) }
-    var lunarMonthText by remember { mutableStateOf(editSchedule?.lunarMonth?.toString() ?: "") }
-    var lunarDayText by remember { mutableStateOf(editSchedule?.lunarDay?.toString() ?: "") }
 
-    // Compute originDate and actual targetDate for lunar
-    val lunarMonth = lunarMonthText.toIntOrNull()
-    val lunarDay = lunarDayText.toIntOrNull()
-
-    val computedTargetDate = if (isAnniversary && isLunar && lunarMonth != null && lunarDay != null) {
-        val currentYear = LocalDate.now().year
-        LunarCalendarUtil.lunarToSolar(currentYear, lunarMonth, lunarDay)
-            ?: LunarCalendarUtil.lunarToSolar(currentYear + 1, lunarMonth, lunarDay)
+    // 음력일 때 양력 변환 미리보기 (올해 기준)
+    val solarPreview = if (isAnniversary && isLunar && selectedDate != null) {
+        val year = LocalDate.now().year
+        LunarCalendarUtil.lunarToSolar(year, selectedDate!!.monthValue, selectedDate!!.dayOfMonth)
     } else {
-        targetDate
+        null
     }
 
-    val isValid = name.isNotBlank() && if (isAnniversary && isLunar) {
-        lunarMonth != null && lunarDay != null && lunarMonth in 1..12 && lunarDay in 1..30 && computedTargetDate != null
-    } else if (isAnniversary) {
-        targetDate != null
+    val isValid = name.isNotBlank() && selectedDate != null && if (isAnniversary && isLunar) {
+        solarPreview != null || LunarCalendarUtil.lunarToSolar(
+            LocalDate.now().year + 1, selectedDate!!.monthValue, selectedDate!!.dayOfMonth
+        ) != null
+    } else if (!isAnniversary) {
+        selectedDate?.isAfter(LocalDate.now()) == true
     } else {
-        targetDate != null && targetDate?.isAfter(LocalDate.now()) == true
+        true
     }
 
     ModalBottomSheet(
@@ -142,62 +139,43 @@ fun AddScheduleSheet(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Date input
-            if (isAnniversary && isLunar) {
-                // Lunar date input — month/day fields
-                Text(
-                    text = "음력 날짜",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = lunarMonthText,
-                        onValueChange = { v ->
-                            if (v.length <= 2 && v.all { it.isDigit() }) lunarMonthText = v
-                        },
-                        label = { Text("월") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = lunarDayText,
-                        onValueChange = { v ->
-                            if (v.length <= 2 && v.all { it.isDigit() }) lunarDayText = v
-                        },
-                        label = { Text("일") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+            // Date picker button
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val label = if (selectedDate != null) {
+                    if (isAnniversary && isLunar) {
+                        "음력 ${selectedDate}"
+                    } else {
+                        selectedDate.toString()
+                    }
+                } else {
+                    if (isAnniversary) "시작일 선택" else "목표일 선택"
                 }
+                Text(
+                    text = label,
+                    color = if (selectedDate != null)
+                        MaterialTheme.colorScheme.onSurface
+                    else
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-                // Show converted solar date
-                if (computedTargetDate != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+            // 음력일 때 올해 양력 변환 결과 미리보기
+            if (isAnniversary && isLunar && selectedDate != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                if (solarPreview != null) {
                     Text(
-                        text = "→ 양력 ${computedTargetDate}",
+                        text = "올해 양력 → ${solarPreview}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                }
-            } else {
-                // Solar date picker button
-                OutlinedButton(
-                    onClick = { showTargetPicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                } else {
                     Text(
-                        text = targetDate?.toString() ?: if (isAnniversary) "시작일 선택" else "목표일 선택",
-                        color = if (targetDate != null)
-                            MaterialTheme.colorScheme.onSurface
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "유효하지 않은 음력 날짜입니다",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -207,37 +185,30 @@ fun AddScheduleSheet(
             // Save button
             Button(
                 onClick = {
-                    val finalTarget: LocalDate
-                    val finalOrigin: LocalDate?
-                    val finalLunarMonth: Int?
-                    val finalLunarDay: Int?
+                    val date = selectedDate ?: return@Button
 
-                    if (isAnniversary && isLunar && computedTargetDate != null) {
-                        finalTarget = computedTargetDate
-                        finalOrigin = computedTargetDate
-                        finalLunarMonth = lunarMonth
-                        finalLunarDay = lunarDay
-                    } else if (isAnniversary && targetDate != null) {
-                        finalTarget = targetDate!!
-                        finalOrigin = targetDate!!
-                        finalLunarMonth = null
-                        finalLunarDay = null
-                    } else if (targetDate != null) {
-                        finalTarget = targetDate!!
-                        finalOrigin = null
-                        finalLunarMonth = null
-                        finalLunarDay = null
-                    } else return@Button
+                    if (isAnniversary && isLunar) {
+                        // originDate = 음력 원본 날짜 그대로 저장 (LocalDate 형태)
+                        // targetDate = 양력 변환값 (advance에서 계산됨)
+                        // 초기 targetDate로 올해 양력 변환값 사용 (advance에서 올바른 값으로 갱신됨)
+                        val initialSolar = LunarCalendarUtil.lunarToSolar(
+                            date.year, date.monthValue, date.dayOfMonth
+                        ) ?: return@Button
 
-                    onSave(
-                        name.trim(),
-                        finalTarget,
-                        if (isAnniversary) repeatMode else RepeatMode.NONE,
-                        isLunar && isAnniversary,
-                        finalOrigin,
-                        finalLunarMonth,
-                        finalLunarDay
-                    )
+                        onSave(
+                            name.trim(),
+                            initialSolar,     // targetDate: 양력 (advance가 갱신할 초기값)
+                            repeatMode,
+                            true,
+                            date,             // originDate: 음력 원본 날짜 그대로
+                            date.monthValue,  // lunarMonth
+                            date.dayOfMonth   // lunarDay
+                        )
+                    } else if (isAnniversary) {
+                        onSave(name.trim(), date, repeatMode, false, date, null, null)
+                    } else {
+                        onSave(name.trim(), date, RepeatMode.NONE, false, null, null, null)
+                    }
                 },
                 enabled = isValid,
                 modifier = Modifier.fillMaxWidth()
@@ -249,26 +220,26 @@ fun AddScheduleSheet(
         }
     }
 
-    // Solar date picker dialog
-    if (showTargetPicker) {
+    // Date picker dialog
+    if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = targetDate?.atStartOfDay(ZoneId.systemDefault())
+            initialSelectedDateMillis = selectedDate?.atStartOfDay(ZoneId.systemDefault())
                 ?.toInstant()?.toEpochMilli()
         )
         DatePickerDialog(
-            onDismissRequest = { showTargetPicker = false },
+            onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        targetDate = Instant.ofEpochMilli(millis)
+                        selectedDate = Instant.ofEpochMilli(millis)
                             .atZone(ZoneId.systemDefault())
                             .toLocalDate()
                     }
-                    showTargetPicker = false
+                    showDatePicker = false
                 }) { Text("확인") }
             },
             dismissButton = {
-                TextButton(onClick = { showTargetPicker = false }) { Text("취소") }
+                TextButton(onClick = { showDatePicker = false }) { Text("취소") }
             }
         ) {
             DatePicker(state = datePickerState)

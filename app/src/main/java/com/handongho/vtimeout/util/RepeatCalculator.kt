@@ -10,29 +10,37 @@ object RepeatCalculator {
     fun advanceToNextOccurrence(schedule: Schedule, today: LocalDate): LocalDate {
         val origin = schedule.originDate ?: return schedule.targetDate
 
+        // 음력 기념일: origin은 음력 날짜이므로, 양력 기준 계산이 필요한 모드에서 변환
+        val solarOrigin = if (schedule.isLunar && schedule.lunarMonth != null && schedule.lunarDay != null) {
+            LunarCalendarUtil.lunarToSolar(origin.year, schedule.lunarMonth, schedule.lunarDay) ?: origin
+        } else {
+            origin
+        }
+
         return when (schedule.repeatMode) {
             RepeatMode.EVERY_100_DAYS -> {
-                var next = origin
+                var next = solarOrigin
                 while (next <= today) next = next.plusDays(100)
                 next
             }
             RepeatMode.MONTHLY -> {
                 var monthsToAdd = 0L
-                var next = origin
+                var next = solarOrigin
                 while (next <= today) {
                     monthsToAdd++
-                    next = origin.plusMonths(monthsToAdd)
+                    next = solarOrigin.plusMonths(monthsToAdd)
                 }
                 next
             }
             RepeatMode.YEARLY -> {
                 if (schedule.isLunar && schedule.lunarMonth != null && schedule.lunarDay != null) {
+                    // 음력 매년: 매해 음력 월/일의 양력 변환
                     var year = origin.year
                     var next: LocalDate
                     do {
                         year++
                         next = LunarCalendarUtil.lunarToSolar(year, schedule.lunarMonth, schedule.lunarDay)
-                            ?: origin.plusYears((year - origin.year).toLong())
+                            ?: solarOrigin.plusYears((year - origin.year).toLong())
                     } while (next <= today)
                     next
                 } else {
@@ -54,16 +62,34 @@ object RepeatCalculator {
 
         return when (schedule.repeatMode) {
             RepeatMode.EVERY_100_DAYS -> {
-                val days = ChronoUnit.DAYS.between(origin, schedule.targetDate)
+                // 음력 기념일: origin은 음력 날짜이므로 양력 변환 후 100일 계산
+                val solarOrigin = if (schedule.isLunar && schedule.lunarMonth != null && schedule.lunarDay != null) {
+                    LunarCalendarUtil.lunarToSolar(origin.year, schedule.lunarMonth, schedule.lunarDay) ?: origin
+                } else {
+                    origin
+                }
+                val days = ChronoUnit.DAYS.between(solarOrigin, schedule.targetDate)
                 "${days}일째"
             }
             RepeatMode.MONTHLY -> {
-                val months = ChronoUnit.MONTHS.between(origin, schedule.targetDate)
+                val solarOrigin = if (schedule.isLunar && schedule.lunarMonth != null && schedule.lunarDay != null) {
+                    LunarCalendarUtil.lunarToSolar(origin.year, schedule.lunarMonth, schedule.lunarDay) ?: origin
+                } else {
+                    origin
+                }
+                val months = ChronoUnit.MONTHS.between(solarOrigin, schedule.targetDate)
                 "${months}개월째"
             }
             RepeatMode.YEARLY -> {
-                val years = ChronoUnit.YEARS.between(origin, schedule.targetDate)
-                "${years}주년"
+                if (schedule.isLunar && schedule.lunarMonth != null && schedule.lunarDay != null) {
+                    // 음력 yearly: targetDate가 몇 년도 음력인지로 계산
+                    val lunarTarget = LunarCalendarUtil.solarToLunar(schedule.targetDate)
+                    val years = (lunarTarget?.year ?: schedule.targetDate.year) - origin.year
+                    "${years}주년"
+                } else {
+                    val years = ChronoUnit.YEARS.between(origin, schedule.targetDate)
+                    "${years}주년"
+                }
             }
             RepeatMode.NONE -> null
         }

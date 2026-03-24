@@ -81,18 +81,23 @@ class MainViewModel(private val dao: ScheduleDao) : ViewModel() {
         lunarDay: Int? = null
     ) {
         viewModelScope.launch {
-            dao.insert(
-                Schedule(
-                    name = name,
-                    targetDate = targetDate,
-                    type = type,
-                    repeatMode = repeatMode,
-                    isLunar = isLunar,
-                    originDate = originDate,
-                    lunarMonth = lunarMonth,
-                    lunarDay = lunarDay
-                )
+            val schedule = Schedule(
+                name = name,
+                targetDate = targetDate,
+                type = type,
+                repeatMode = repeatMode,
+                isLunar = isLunar,
+                originDate = originDate,
+                lunarMonth = lunarMonth,
+                lunarDay = lunarDay
             )
+            // 과거 날짜인 기념일은 즉시 다음 회차로 advance
+            val finalTarget = if (type == ScheduleType.ANNIVERSARY && repeatMode != RepeatMode.NONE) {
+                RepeatCalculator.advanceToNextOccurrence(schedule, LocalDate.now())
+            } else {
+                targetDate
+            }
+            dao.insert(schedule.copy(targetDate = finalTarget))
         }
     }
 
