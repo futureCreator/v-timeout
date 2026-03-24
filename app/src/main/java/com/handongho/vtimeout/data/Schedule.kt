@@ -13,7 +13,13 @@ data class Schedule(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val targetDate: LocalDate,
-    val createdAt: LocalDateTime = LocalDateTime.now()
+    val createdAt: LocalDateTime = LocalDateTime.now(),
+    val type: ScheduleType = ScheduleType.GENERAL,
+    val repeatMode: RepeatMode = RepeatMode.NONE,
+    val isLunar: Boolean = false,
+    val originDate: LocalDate? = null,
+    val lunarMonth: Int? = null,
+    val lunarDay: Int? = null
 )
 
 class DateConverters {
@@ -33,4 +39,16 @@ class DateConverters {
             java.time.Instant.ofEpochSecond(epoch),
             java.time.ZoneId.systemDefault()
         )
+
+    @TypeConverter
+    fun fromScheduleType(type: ScheduleType): String = type.name
+
+    @TypeConverter
+    fun toScheduleType(value: String): ScheduleType = ScheduleType.valueOf(value)
+
+    @TypeConverter
+    fun fromRepeatMode(mode: RepeatMode): String = mode.name
+
+    @TypeConverter
+    fun toRepeatMode(value: String): RepeatMode = RepeatMode.valueOf(value)
 }
