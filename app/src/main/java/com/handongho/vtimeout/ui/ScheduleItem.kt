@@ -47,7 +47,7 @@ fun ScheduleItem(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Calendar block — 찢어지는 달력 스타일
+            // Calendar block
             Column(
                 modifier = Modifier
                     .size(56.dp)
@@ -72,18 +72,32 @@ fun ScheduleItem(
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            // Name
-            Text(
-                text = item.schedule.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            // Name + milestone/lunar info
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.schedule.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            // D-day — 긴박도 색상
+                // Milestone or lunar info
+                val subtitle = buildSubtitle(item)
+                if (subtitle != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // D-day
             Text(
                 text = ddayText,
                 style = MaterialTheme.typography.headlineSmall,
@@ -92,4 +106,19 @@ fun ScheduleItem(
             )
         }
     }
+}
+
+private fun buildSubtitle(item: ScheduleUiItem): String? {
+    val parts = mutableListOf<String>()
+
+    // Milestone text
+    item.milestone?.let { parts.add(it) }
+
+    // Lunar date info: "음력 1.1 → 양력 2026.2.17"
+    if (item.schedule.isLunar && item.schedule.lunarMonth != null && item.schedule.lunarDay != null) {
+        val target = item.schedule.targetDate
+        parts.add("음력 ${item.schedule.lunarMonth}.${item.schedule.lunarDay} → 양력 ${target.year}.${target.monthValue}.${target.dayOfMonth}")
+    }
+
+    return parts.joinToString(" · ").ifEmpty { null }
 }
